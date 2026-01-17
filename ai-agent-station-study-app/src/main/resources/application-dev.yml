@@ -16,8 +16,8 @@ thread:
 spring:
   datasource:
     username: postgres
-    password: postgres
-    url: jdbc:postgresql://192.168.1.108:15432/ai-rag-knowledge
+    password: postgres123
+    url: jdbc:postgresql://111.228.43.130:15432/ai-rag-knowledge
     driver-class-name: org.postgresql.Driver
     type: com.zaxxer.hikari.HikariDataSource
     hikari:
@@ -30,9 +30,17 @@ spring:
       connection-timeout: 30000 #数据库连接超时时间,默认30秒，即30000
       connection-test-query: SELECT 1
   ai:
+    #    openai:
+    #      base-url: https://apis.itedus.cn
+    #      api-key: sk-63b2LihHwKXMjCFQB3C501FeD20b47F6**** 可以联系小傅哥申请
     openai:
-      base-url: https://apis.itedus.cn
-      api-key: sk-63b2LihHwKXMjCFQB3C501FeD20b47F68a7270992eC47d02
+      base-url: https://dashscope.aliyuncs.com/compatible-mode
+      api-key: sk-38e83301d17a44d7ab38d6b75731f706
+      completions_path: /v1/chat/completions
+      embeddings_path: /v1/embeddings
+      embedding:
+        options:
+          model: text-embedding-v1  # 使用阿里云DashScope支持的嵌入模型
 
 # MyBatis 配置【如需使用记得打开】
 #mybatis:

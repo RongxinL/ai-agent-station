@@ -59,7 +59,8 @@ public class OpenAiTest {
         ChatResponse response = openAiChatModel.call(new Prompt(
                 "1+1",
                 OpenAiChatOptions.builder()
-                        .model("gpt-4o")
+//                        .model("qwen-plus")
+                        .model("qwen3-vl-flash")      // 模型太笨了
                         .build()));
         log.info("测试结果(call):{}", JSON.toJSONString(response));
     }
@@ -77,7 +78,7 @@ public class OpenAiTest {
         ChatResponse response = openAiChatModel.call(new Prompt(
                 userMessage,
                 OpenAiChatOptions.builder()
-                        .model("gpt-4o")
+                        .model("qwen3-vl-flash")
                         .build()));
 
         log.info("测试结果(images):{}", JSON.toJSONString(response));

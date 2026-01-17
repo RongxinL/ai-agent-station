@@ -18,7 +18,7 @@ services:
       - TZ=PRC
       - SERVER_PORT=8101
       - CSDN_API_CATEGORIES=Java场景面试宝典
-      - CSDN_API_COOKIE=uuid_tt_dd=10_37460597350-1744844879196-503换成你的cookie
+      - CSDN_API_COOKIE=uuid_tt_dd=10_6145615820-1767516289301-674937; fid=20_06091556213-1767516289971-332882; c_segment=9; dc_sid=722601ee4624a0d45e0c7f56de3537b3; c_ab_test=1; Hm_lvt_6bcd52f51e9b3dce32bec4a3997715ac=1767446883,1767449213,1767515170; HMACCOUNT=4FF50993D7940CAB; hide_login=1; SESSION=f656ffe5-cabf-44a4-964e-b65e5bc05139; UserName=weixin_46541056; UserInfo=86811290a0494ba3829fd0ee1e6cce2a; UserToken=86811290a0494ba3829fd0ee1e6cce2a; UserNick=%E4%BA%B2%E8%87%AA%E8%AF%BB%E7%A0%94; AU=43A; UN=weixin_46541056; BT=1767516305106; p_uid=U010000; csdn_newcert_weixin_46541056=1; creative_btn_mp=3; _clck=dxuwf8%5E2%5Eg2f%5E0%5E2195; dc_session_id=10_1767529608171.959760; _clsk=13dpb5h%5E1767531972866%5E8%5E0%5Ey.clarity.ms%2Fcollect; c_pref=default; c_first_ref=default; c_first_page=https%3A//editor.csdn.net/md/; c_dsid=11_1767532233397.106443; c_ref=https%3A//editor.csdn.net/; c_page_id=default; Hm_lpvt_6bcd52f51e9b3dce32bec4a3997715ac=1767532235; log_Id_pv=6; log_Id_view=90; dc_tos=t8ccm0; log_Id_click=3
     logging:
       driver: "json-file"
       options:
@@ -41,11 +41,11 @@ services:
     environment:
       - TZ=PRC
       - SERVER_PORT=8102
-      - WEIXIN_API_ORIGINAL_ID=gh_e067c267e056
-      - WEIXIN_API_APP_ID=wx5a228ff69e28a91f
-      - WEIXIN_API_APP_SECRET=0bea03aa1310bac050aae79dd8703928
-      - WEIXIN_API_TEMPLATE_ID=O8qI6gy75F-bXfPiQugInTMLA0MRzaMff9WSBb16cFk
-      - WEIXIN_API_TOUSER=or0Ab6ivwmypESVp_bYuk92T6SvU
+      - WEIXIN_API_ORIGINAL_ID=gh_241683abb4f5
+      - WEIXIN_API_APP_ID=wx4f7e2f2439aee9d7
+      - WEIXIN_API_APP_SECRET=7fe2158813fab6f0223f371f541c8b95
+      - WEIXIN_API_TEMPLATE_ID=TrLv6Fw5GeVvKN18myspifJlbvc-RZidqwYvYd4XjiM
+      - WEIXIN_API_TOUSER=oyr-P2OC6O0IX0lO74unr7TzCtCI
     logging:
       driver: "json-file"
       options:

@@ -54,8 +54,8 @@ public class AiAgentTest {
     public void init() {
 
         OpenAiApi openAiApi = OpenAiApi.builder()
-                .baseUrl("https://apis.itedus.cn")
-                .apiKey("sk-lIqVNiHon00O6veJ15Cc57DaF5Dd401f93B3A107B4B3677e")
+                .baseUrl("https://dashscope.aliyuncs.com/compatible-mode/")
+                .apiKey("sk-38e83301d17a44d7ab38d6b75731f706")
                 .completionsPath("v1/chat/completions")
                 .embeddingsPath("v1/embeddings")
                 .build();
@@ -63,7 +63,8 @@ public class AiAgentTest {
         chatModel = OpenAiChatModel.builder()
                 .openAiApi(openAiApi)
                 .defaultOptions(OpenAiChatOptions.builder()
-                        .model("gpt-4.1-mini")
+                        .model("qwen3-vl-flash")
+//                        .model("qwen-plus")
                         .toolCallbacks(new SyncMcpToolCallbackProvider(stdioMcpClient(), sseMcpClient01(), sseMcpClient02()).getToolCallbacks())
                         .build())
                 .build();
@@ -150,6 +151,7 @@ public class AiAgentTest {
 
     @Test
     public void test_client03() {
+        // client1 负责提示词优化
         ChatClient chatClient01 = ChatClient.builder(chatModel)
                 .defaultSystem("""
                         你是一个专业的AI提示词优化专家。请帮我优化以下prompt，并按照以下格式返回：
@@ -224,7 +226,7 @@ public class AiAgentTest {
                                 .build())
                 )
                 .defaultOptions(OpenAiChatOptions.builder()
-                        .model("gpt-4.1")
+                        .model("qwen3-vl-flash")
                         .build())
                 .build();
 
@@ -239,6 +241,7 @@ public class AiAgentTest {
 
         System.out.println("\n>>> ASSISTANT: " + content);
 
+        // client2 负责文章生成和发布 基于Planning模式
         ChatClient chatClient02 = ChatClient.builder(chatModel)
                 .defaultSystem("""
                         	 你是一个 AI Agent 智能体，可以根据用户输入信息生成文章，并发送到 CSDN 平台以及完成微信公众号消息通知，今天是 {current_date}。
@@ -261,7 +264,7 @@ public class AiAgentTest {
                         new SimpleLoggerAdvisor()
                 )
                 .defaultOptions(OpenAiChatOptions.builder()
-                        .model("gpt-4.1")
+                        .model("qwen3-vl-flash")
                         .build())
                 .build();
 
@@ -279,9 +282,9 @@ public class AiAgentTest {
     public McpSyncClient stdioMcpClient() {
 
         // based on
-        // https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
-        var stdioParams = ServerParameters.builder("npx")
-                .args("-y", "@modelcontextprotocol/server-filesystem", "/Users/fuzhengwei/Desktop", "/Users/fuzhengwei/Desktop")
+
+        var stdioParams = ServerParameters.builder("D:\\\\Program Files\\\\nodejs\\\\npx.cmd")
+                .args("-y", "@modelcontextprotocol/server-filesystem@2025.3.28", "C:\\Users\\ynron\\Desktop", "C:\\Users\\ynron\\Desktop")
                 .build();
 
         var mcpClient = McpClient.sync(new StdioClientTransport(stdioParams))
@@ -297,7 +300,7 @@ public class AiAgentTest {
 
     public McpSyncClient sseMcpClient01() {
 
-        HttpClientSseClientTransport sseClientTransport = HttpClientSseClientTransport.builder("http://192.168.1.108:8102").build();
+        HttpClientSseClientTransport sseClientTransport = HttpClientSseClientTransport.builder("http://111.228.43.130:8101").build();
 
         McpSyncClient mcpSyncClient = McpClient.sync(sseClientTransport).requestTimeout(Duration.ofMinutes(180)).build();
 
@@ -309,7 +312,7 @@ public class AiAgentTest {
 
     public McpSyncClient sseMcpClient02() {
 
-        HttpClientSseClientTransport sseClientTransport = HttpClientSseClientTransport.builder("http://192.168.1.108:8101").build();
+        HttpClientSseClientTransport sseClientTransport = HttpClientSseClientTransport.builder("http://111.228.43.130:8102").build();
 
         McpSyncClient mcpSyncClient = McpClient.sync(sseClientTransport).requestTimeout(Duration.ofMinutes(180)).build();
 
