@@ -28,6 +28,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * RAG（检索增强生成）顾问
+ *  1. 在回答用户问题前，先从向量数据库中检索相关文档
+ *  2. 将检索到的文档作为上下文，注入到AI模型的提示中
+ */
 public class RagAnswerAdvisor implements BaseAdvisor {
 
     private final VectorStore vectorStore;
