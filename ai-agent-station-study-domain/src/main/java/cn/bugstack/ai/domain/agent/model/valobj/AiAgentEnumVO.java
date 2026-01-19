@@ -4,6 +4,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Agent 通用枚举
  *
@@ -48,8 +51,18 @@ public enum AiAgentEnumVO {
      */
     private String loadDataStrategy;
 
+    // 静态Map用于O(1)时间复杂度查找
+    private static final Map<String, AiAgentEnumVO> CODE_MAP = new HashMap<>();
+
+    // 静态初始化块，在类加载时构建Map
+    static {
+        for (AiAgentEnumVO enumVO : AiAgentEnumVO.values()) {
+            CODE_MAP.put(enumVO.getCode(), enumVO);
+        }
+    }
+
     /**
-     * 根据code获取对应的枚举
+     * 根据code获取对应的枚举 - O(1)时间复杂度
      *
      * @param code 枚举code值
      * @return 对应的枚举，如果未找到则返回null
@@ -58,12 +71,12 @@ public enum AiAgentEnumVO {
         if (code == null) {
             return null;
         }
-        for (AiAgentEnumVO enumVO : AiAgentEnumVO.values()) {
-            if (code.equals(enumVO.getCode())) {
-                return enumVO;
-            }
+
+        AiAgentEnumVO result = CODE_MAP.get(code);
+        if (result == null) {
+            throw new RuntimeException("code value " + code + " not exist!");
         }
-        throw new RuntimeException("code value " + code + " not exist!");
+        return result;
     }
 
     /**

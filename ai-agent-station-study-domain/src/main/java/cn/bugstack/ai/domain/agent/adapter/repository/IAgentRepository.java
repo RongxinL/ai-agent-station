@@ -4,6 +4,7 @@ import cn.bugstack.ai.domain.agent.model.valobj.*;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Map;
 
 public interface IAgentRepository {
 
@@ -17,7 +18,7 @@ public interface IAgentRepository {
     List<AiClientToolMcpVO> queryAiClientToolMcpVOListByClientIds(List<String> clientIdList);
 
     /* 根据 客户端ID列表 查询 AI客户端系统提示词 VO列表 */
-    List<AiClientSystemPromptVO> queryAiClientSystemPromptVOListByClientIds(List<String> clientIdList);
+    Map<String, AiClientSystemPromptVO> queryAiClientSystemPromptVOListByClientIds(List<String> clientIdList);
 
     /* 根据 客户端ID列表 查询 AI客户端顾问 VO列表 */
     List<AiClientAdvisorVO> queryAiClientAdvisorVOListByClientIds(List<String> clientIdList);

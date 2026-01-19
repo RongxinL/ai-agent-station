@@ -1,6 +1,9 @@
 package cn.bugstack.ai.domain.agent.model.valobj;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * 顾问配置，值对象
@@ -13,6 +16,7 @@ import lombok.*;
 @AllArgsConstructor
 @NoArgsConstructor
 public class AiClientAdvisorVO {
+
     /**
      * 顾问ID
      */

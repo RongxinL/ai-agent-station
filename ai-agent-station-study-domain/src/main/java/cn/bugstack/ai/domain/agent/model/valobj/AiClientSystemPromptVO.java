@@ -1,14 +1,11 @@
 package cn.bugstack.ai.domain.agent.model.valobj;
 
-import lombok.Builder;
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
 @Data
-@Getter
-@Setter
 @Builder
+@AllArgsConstructor
+@NoArgsConstructor
 public class AiClientSystemPromptVO {
     /**
      * 提示词ID

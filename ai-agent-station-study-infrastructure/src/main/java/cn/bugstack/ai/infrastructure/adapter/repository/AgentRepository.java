@@ -195,11 +195,11 @@ public class AgentRepository implements IAgentRepository {
 
     /* 根据 客户端ID列表 查询 AI客户端系统提示词 VO列表 */
     @Override
-    public List<AiClientSystemPromptVO> queryAiClientSystemPromptVOListByClientIds(List<String> clientIdList) {
+    public Map<String, AiClientSystemPromptVO> queryAiClientSystemPromptVOListByClientIds(List<String> clientIdList) {
         if (clientIdList == null || clientIdList.isEmpty()) {
-            return List.of();
+            return new HashMap<>();
         }
-        List<AiClientSystemPromptVO> result = new ArrayList<>();
+        Map<String, AiClientSystemPromptVO> resultMap = new HashMap<>();
         Set<String> processedPromptIds = new HashSet<>();
 
         for (String clientId : clientIdList) {
@@ -224,14 +224,13 @@ public class AgentRepository implements IAgentRepository {
                                 .description(aiClientSystemPrompt.getDescription())
                                 .status(aiClientSystemPrompt.getStatus())
                                 .build();
-
-                        result.add(aiClientSystemPromptVO);
-                    }
+                        resultMap.put(promptId, aiClientSystemPromptVO);
+                        }
                 }
 
             }
         }
-        return result;
+        return resultMap;
     }
 
     /* 根据 客户端ID列表 查询 AI客户端顾问 VO列表 */
