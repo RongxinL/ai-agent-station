@@ -1,0 +1,400 @@
+package cn.bugstack.ai.infrastructure.adapter.repository;
+
+import cn.bugstack.ai.domain.agent.adapter.repository.IAgentRepository;
+import cn.bugstack.ai.domain.agent.model.valobj.*;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import cn.bugstack.ai.infrastructure.dao.*;
+import cn.bugstack.ai.infrastructure.dao.po.*;
+import com.alibaba.fastjson.JSON;
+import jakarta.annotation.Resource;
+import org.springframework.stereotype.Repository;
+
+import static cn.bugstack.ai.domain.agent.model.valobj.AiAgentEnumVO.AI_CLIENT;
+import static cn.bugstack.ai.domain.agent.model.valobj.AiAgentEnumVO.AI_CLIENT_MODEL;
+
+@Repository
+public class AgentRepository implements IAgentRepository {
+
+    @Resource
+    private IAiClientConfigDao aiClientConfigDao;
+    @Resource
+    private IAiClientApiDao aiClientApiDao;
+    @Resource
+    private IAiClientModelDao aiClientModelDao;
+    @Resource
+    private IAiClientToolMcpDao aiClientToolMcpDao;
+    @Resource
+    private IAiClientSystemPromptDao aiClientSystemPromptDao;
+    @Resource
+    private IAiClientAdvisorDao aiClientAdvisorDao;
+    @Resource
+    private IAiClientDao aiClientDao;
+
+    @Override
+    public List<AiClientApiVO> queryAiClientApiVOListByClientIds(List<String> clientIdList) {
+        if (clientIdList == null || clientIdList.isEmpty()) {
+            return List.of();
+        }
+        List<AiClientApiVO> result = new ArrayList<>();
+        for( String clientId: clientIdList){
+            // 1. 通过clientId查询关联的modelId
+            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT.getCode(), clientId);
+            for (AiClientConfig config: configs) {
+                // 2. 通过modelId查询关联的api
+                AiClientModel aiClientModel = aiClientModelDao.queryByModelId(config.getTargetId());
+                if (aiClientModel != null && aiClientModel.getStatus() == 1) {
+                    String apiId = aiClientModel.getApiId();
+                    // 3. 通过apiId查询关联的api配置
+                    AiClientApi aiClientApi = aiClientApiDao.queryByApiId(apiId);
+
+                    if (aiClientApi != null && aiClientApi.getStatus() == 1) {
+                        // 4. 封装返回的VO对象
+                        AiClientApiVO apiVO = AiClientApiVO.builder()
+                                .apiId(aiClientApi.getApiId())
+                                .baseUrl(aiClientApi.getBaseUrl())
+                                .apiKey(aiClientApi.getApiKey())
+                                .completionsPath(aiClientApi.getCompletionsPath())
+                                .embeddingsPath(aiClientApi.getEmbeddingsPath())
+                                .build();
+                        // 避免重复添加相同的API配置
+                        if (result.stream().noneMatch(vo -> vo.getApiId().equals(apiVO.getApiId()))) {
+                            result.add(apiVO);
+                        }
+                    }
+
+                }
+            }
+        }
+        return result;
+    }
+
+    /* 根据 客户端ID列表 查询 AI客户端模型 VO列表 */
+    @Override
+    public List<AiClientModelVO> queryAiClientModelVOListByClientIds(List<String> clientIdList) {
+        if (clientIdList == null || clientIdList.isEmpty()) {
+            return List.of();
+        }
+        List<AiClientModelVO> result = new ArrayList<>();
+        for( String clientId: clientIdList){
+            // 1. 通过clientId查询关联的modelId
+            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT.getCode(), clientId);
+            for (AiClientConfig config: configs) {
+                // 2. 通过modelId查询关联的api
+                AiClientModel aiClientModel = aiClientModelDao.queryByModelId(config.getTargetId());
+                if (aiClientModel != null && aiClientModel.getStatus() == 1) {
+                    // 3. 封装返回的VO对象
+                    AiClientModelVO aiClientModelVO = AiClientModelVO.builder()
+                            .modelId(aiClientModel.getModelId())
+                            .apiId(aiClientModel.getApiId())
+                            .modelName(aiClientModel.getModelName())
+                            .modelType(aiClientModel.getModelType())
+                            .build();
+
+                    if (result.stream().noneMatch(vo -> vo.getApiId().equals(aiClientModelVO.getModelId()))) {
+                        result.add(aiClientModelVO);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    /* 根据 客户端ID列表 查询 AI客户端Mcp工具 VO列表 */
+    @Override
+    public List<AiClientToolMcpVO> queryAiClientToolMcpVOListByClientIds(List<String> clientIdList) {
+        if (clientIdList == null || clientIdList.isEmpty()) {
+            return List.of();
+        }
+        List<AiClientToolMcpVO> result = new ArrayList<>();
+        Set<String> processedMcpIds = new HashSet<>();
+
+        for (String clientId : clientIdList) {
+            // 1. 通过clientId查询关联的tool_mcp配置
+            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT.getCode(), clientId);
+            for (AiClientConfig config: configs) {
+                if("tool_mcp".equals(config.getTargetType())){
+                    String toolMcpId = config.getTargetId();
+                    // 避免重复处理相同的mcpId
+                    if (processedMcpIds.contains(toolMcpId)) {
+                        continue;
+                    }
+                    processedMcpIds.add(toolMcpId);
+                    // 3. 通过 toolMcpId 查询 MCP工具配置
+                    AiClientToolMcp aiClientToolMcp = aiClientToolMcpDao.queryByMcpId(toolMcpId);
+                    if (aiClientToolMcp != null && aiClientToolMcp.getStatus() == 1) {
+                        // 4. 封装返回的VO对象
+                        AiClientToolMcpVO aiClientToolMcpVO = AiClientToolMcpVO.builder()
+                                .mcpId(aiClientToolMcp.getMcpId())
+                                .mcpName(aiClientToolMcp.getMcpName())
+                                .transportType(aiClientToolMcp.getTransportType())
+                                .transportConfig(aiClientToolMcp.getTransportConfig())
+                                .requestTimeout(aiClientToolMcp.getRequestTimeout())
+                                .build();
+
+                        result.add(aiClientToolMcpVO);
+                    }
+                }
+
+            }
+        }
+        return result;
+    }
+
+    /* 根据 客户端ID列表 查询 AI客户端系统提示词 VO列表 */
+    @Override
+    public List<AiClientSystemPromptVO> queryAiClientSystemPromptVOListByClientIds(List<String> clientIdList) {
+        if (clientIdList == null || clientIdList.isEmpty()) {
+            return List.of();
+        }
+        List<AiClientSystemPromptVO> result = new ArrayList<>();
+        Set<String> processedPromptIds = new HashSet<>();
+
+        for (String clientId : clientIdList) {
+            // 1. 通过clientId查询关联的prompt配置
+            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT.getCode(), clientId);
+            for (AiClientConfig config: configs) {
+                if("prompt".equals(config.getTargetType())){
+                    String promptId = config.getTargetId();
+                    // 避免重复处理相同的promptId
+                    if (processedPromptIds.contains(promptId)) {
+                        continue;
+                    }
+                    processedPromptIds.add(promptId);
+                    // 3. 通过 promptId 查询 系统提示词
+                    AiClientSystemPrompt aiClientSystemPrompt = aiClientSystemPromptDao.queryByPromptId(promptId);
+                    if (aiClientSystemPrompt != null && aiClientSystemPrompt.getStatus() == 1) {
+                        // 4. 封装返回的VO对象
+                        AiClientSystemPromptVO aiClientSystemPromptVO = AiClientSystemPromptVO.builder()
+                                .promptId(aiClientSystemPrompt.getPromptId())
+                                .promptName(aiClientSystemPrompt.getPromptName())
+                                .promptContent(aiClientSystemPrompt.getPromptContent())
+                                .description(aiClientSystemPrompt.getDescription())
+                                .status(aiClientSystemPrompt.getStatus())
+                                .build();
+
+                        result.add(aiClientSystemPromptVO);
+                    }
+                }
+
+            }
+        }
+        return result;
+    }
+
+    /* 根据 客户端ID列表 查询 AI客户端顾问 VO列表 */
+    @Override
+    public List<AiClientAdvisorVO> queryAiClientAdvisorVOListByClientIds(List<String> clientIdList) {
+        if (clientIdList == null || clientIdList.isEmpty()) {
+            return List.of();
+        }
+        List<AiClientAdvisorVO> result = new ArrayList<>();
+        Set<String> processedAdvisorIds = new HashSet<>();
+
+        for (String clientId : clientIdList) {
+            // 1. 查询客户端相关的advisor配置
+            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId("client", clientId);
+
+            for (AiClientConfig config : configs) {
+                if (config.getStatus() != 1 || !"advisor".equals(config.getTargetType())) {
+                    continue;
+                }
+
+                String advisorId = config.getTargetId();
+                if (processedAdvisorIds.contains(advisorId)) {
+                    continue;
+                }
+                processedAdvisorIds.add(advisorId);
+
+                // 2. 查询advisor详细信息
+                AiClientAdvisor aiClientAdvisor = aiClientAdvisorDao.queryByAdvisorId(advisorId);
+                if (aiClientAdvisor == null || aiClientAdvisor.getStatus() != 1) {
+                    continue;
+                }
+
+                // todo 存疑
+                // 3. 解析extParam中的配置 扩展参数配置 json
+                AiClientAdvisorVO.ChatMemory chatMemory = null;
+                AiClientAdvisorVO.RagAnswer ragAnswer = null;
+
+                String extParam = aiClientAdvisor.getExtParam();
+                if (extParam != null && !extParam.trim().isEmpty()) {
+                    try {
+                        if ("ChatMemory".equals(aiClientAdvisor.getAdvisorType())) {
+                            // 解析chatMemory配置
+                            chatMemory = JSON.parseObject(extParam, AiClientAdvisorVO.ChatMemory.class);
+                        } else if ("RagAnswer".equals(aiClientAdvisor.getAdvisorType())) {
+                            // 解析ragAnswer配置
+                            ragAnswer = JSON.parseObject(extParam, AiClientAdvisorVO.RagAnswer.class);
+                        }
+                    } catch (Exception e) {
+                        // 解析失败时忽略，使用默认值null
+                    }
+                }
+
+                // 4. 构建AiClientAdvisorVO对象
+                AiClientAdvisorVO advisorVO = AiClientAdvisorVO.builder()
+                        .advisorId(aiClientAdvisor.getAdvisorId())
+                        .advisorName(aiClientAdvisor.getAdvisorName())
+                        .advisorType(aiClientAdvisor.getAdvisorType())
+                        .orderNum(aiClientAdvisor.getOrderNum())
+                        .chatMemory(chatMemory)
+                        .ragAnswer(ragAnswer)
+                        .build();
+
+                result.add(advisorVO);
+            }
+        }
+
+        return result;
+    }
+
+    /* 根据 客户端ID列表 查询 AI客户端 VO列表 */
+    @Override
+    public List<AiClientVO> queryAiClientVOListByClientIds(List<String> clientIdList) {
+        if (clientIdList == null || clientIdList.isEmpty()) {
+            return List.of();
+        }
+
+        List<AiClientVO> result = new ArrayList<>();
+        Set<String> processedClientIds = new HashSet<>();
+
+        for (String clientId : clientIdList) {
+            if (processedClientIds.contains(clientId)) {
+                continue;
+            }
+            processedClientIds.add(clientId);
+
+            // 1. 查询客户端基本信息
+            AiClient aiClient = aiClientDao.queryByClientId(clientId);
+            if (aiClient == null || aiClient.getStatus() != 1) {
+                continue;
+            }
+
+            // 2. 查询客户端相关配置
+            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId("client", clientId);
+
+            String modelId = null;
+            List<String> promptIdList = new ArrayList<>();
+            List<String> mcpIdList = new ArrayList<>();
+            List<String> advisorIdList = new ArrayList<>();
+
+            for (AiClientConfig config : configs) {
+                if (config.getStatus() != 1) {
+                    continue;
+                }
+
+                switch (config.getTargetType()) {
+                    case "model":
+                        modelId = config.getTargetId();
+                        break;
+                    case "prompt":
+                        promptIdList.add(config.getTargetId());
+                        break;
+                    case "tool_mcp":
+                        mcpIdList.add(config.getTargetId());
+                        break;
+                    case "advisor":
+                        advisorIdList.add(config.getTargetId());
+                        break;
+                }
+            }
+
+            // 3. 构建AiClientVO对象
+            AiClientVO aiClientVO = AiClientVO.builder()
+                    .clientId(aiClient.getClientId())
+                    .clientName(aiClient.getClientName())
+                    .description(aiClient.getDescription())
+                    .modelId(modelId)
+                    .promptIdList(promptIdList)
+                    .mcpIdList(mcpIdList)
+                    .advisorIdList(advisorIdList)
+                    .build();
+
+            result.add(aiClientVO);
+        }
+
+        return result;
+    }
+
+    /* 根据 模型ID列表 查询 AI客户端API VO列表 */
+    @Override
+    public List<AiClientApiVO> queryAiClientApiVOListByModelIds(List<String> modelIdList) {
+        if (modelIdList == null || modelIdList.isEmpty()) {
+            return List.of();
+        }
+        List<AiClientApiVO> result = new ArrayList<>();
+        Set<String> processedModelIds = new HashSet<>();
+
+        for( String modelId: modelIdList){
+            if (processedModelIds.contains(modelId)) {
+                continue;
+            }
+            processedModelIds.add(modelId);
+
+            // 1. 通过modelId查询关联的apiId
+            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT_MODEL.getCode(), modelId);
+            for (AiClientConfig config: configs) {
+                // 2. 通过modelId查询关联的api
+                AiClientModel aiClientModel = aiClientModelDao.queryByModelId(config.getTargetId());
+                if (aiClientModel != null && aiClientModel.getStatus() == 1) {
+                    String apiId = aiClientModel.getApiId();
+                    // 3. 通过apiId查询关联的api配置
+                    AiClientApi aiClientApi = aiClientApiDao.queryByApiId(apiId);
+
+                    if (aiClientApi != null && aiClientApi.getStatus() == 1) {
+                        // 4. 封装返回的VO对象
+                        AiClientApiVO apiVO = AiClientApiVO.builder()
+                                .apiId(aiClientApi.getApiId())
+                                .baseUrl(aiClientApi.getBaseUrl())
+                                .apiKey(aiClientApi.getApiKey())
+                                .completionsPath(aiClientApi.getCompletionsPath())
+                                .embeddingsPath(aiClientApi.getEmbeddingsPath())
+                                .build();
+                        result.add(apiVO);
+                    }
+
+                }
+            }
+        }
+        return result;
+    }
+
+    /* 根据 模型ID列表 查询 AI客户端模型 VO列表 */
+    @Override
+    public List<AiClientModelVO> queryAiClientModelVOListByModelIds(List<String> modelIdList) {
+        if (modelIdList == null || modelIdList.isEmpty()) {
+            return List.of();
+        }
+        List<AiClientModelVO> result = new ArrayList<>();
+
+        for( String modelId: modelIdList){
+            // 1. 通过modelId查询关联的apiId
+            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT_MODEL.getCode(), modelId);
+            for (AiClientConfig config: configs) {
+                // 2. 通过modelId查询关联的api
+                // 2. 通过modelId查询关联的api
+                AiClientModel aiClientModel = aiClientModelDao.queryByModelId(config.getTargetId());
+                if (aiClientModel != null && aiClientModel.getStatus() == 1) {
+                    // 3. 封装返回的VO对象
+                    AiClientModelVO aiClientModelVO = AiClientModelVO.builder()
+                            .modelId(aiClientModel.getModelId())
+                            .apiId(aiClientModel.getApiId())
+                            .modelName(aiClientModel.getModelName())
+                            .modelType(aiClientModel.getModelType())
+                            .build();
+
+                    if (result.stream().noneMatch(vo -> vo.getApiId().equals(aiClientModelVO.getModelId()))) {
+                        result.add(aiClientModelVO);
+                    }
+                }
+
+            }
+        }
+        return result;
+    }
+}
