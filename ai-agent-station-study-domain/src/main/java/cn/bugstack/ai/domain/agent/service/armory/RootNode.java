@@ -1,4 +1,4 @@
-package cn.bugstack.ai.domain.agent.service;
+package cn.bugstack.ai.domain.agent.service.armory;
 
 import cn.bugstack.ai.domain.agent.model.entity.ArmoryCommandEntity;
 import cn.bugstack.ai.domain.agent.model.valobj.AiAgentEnumVO;
@@ -6,6 +6,7 @@ import cn.bugstack.ai.domain.agent.service.armory.business.data.ILoadDataStrateg
 import cn.bugstack.ai.domain.agent.service.armory.factory.DefaultArmoryStrategyFactory;
 import cn.bugstack.wrench.design.framework.tree.StrategyHandler;
 import com.alibaba.fastjson.JSON;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +24,9 @@ import java.util.concurrent.TimeoutException;
 public class RootNode extends AbstractArmorySupport {
 
     private final Map<String, ILoadDataStrategy> loadDataStrategyMap;
+
+    @Resource
+    private AiClientApiNode aiClientApiNode;
 
     public RootNode(Map<String, ILoadDataStrategy> loadDataStrategyMap) {
         this.loadDataStrategyMap = loadDataStrategyMap;
@@ -50,6 +54,6 @@ public class RootNode extends AbstractArmorySupport {
 
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext, String> get(ArmoryCommandEntity armoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext dynamicContext) throws Exception {
-        return defaultStrategyHandler;
+        return aiClientApiNode;
     }
 }
