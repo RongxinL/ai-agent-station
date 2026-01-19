@@ -3,20 +3,20 @@ package cn.bugstack.ai.infrastructure.adapter.repository;
 import cn.bugstack.ai.domain.agent.adapter.repository.IAgentRepository;
 import cn.bugstack.ai.domain.agent.model.valobj.*;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 import cn.bugstack.ai.infrastructure.dao.*;
 import cn.bugstack.ai.infrastructure.dao.po.*;
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 
-import static cn.bugstack.ai.domain.agent.model.valobj.AiAgentEnumVO.AI_CLIENT;
-import static cn.bugstack.ai.domain.agent.model.valobj.AiAgentEnumVO.AI_CLIENT_MODEL;
+import static cn.bugstack.ai.domain.agent.model.valobj.AiAgentEnumVO.*;
 
+@Slf4j
 @Repository
 public class AgentRepository implements IAgentRepository {
 
@@ -87,10 +87,22 @@ public class AgentRepository implements IAgentRepository {
                 // 2. 通过modelId查询关联的api
                 AiClientModel aiClientModel = aiClientModelDao.queryByModelId(config.getTargetId());
                 if (aiClientModel != null && aiClientModel.getStatus() == 1) {
-                    // 3. 封装返回的VO对象
+                    // 3. 查询关联的tool_mcp配置
+                    String modelId = aiClientModel.getModelId();
+                    // 3.1 查询此模型的配置
+                    List<AiClientConfig> aiClientConfigs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT_MODEL.getCode(), modelId);
+                    List<String> toolMcpIds = new ArrayList<>();
+                    for(AiClientConfig aiClientConfig: aiClientConfigs){
+                        if(AI_CLIENT_TOOL_MCP.getCode().equals(aiClientConfig.getTargetType()) && aiClientConfig.getStatus() == 1){
+                            toolMcpIds.add(aiClientConfig.getTargetId());
+                        }
+                    }
+
+                    // 4. 封装返回的VO对象
                     AiClientModelVO aiClientModelVO = AiClientModelVO.builder()
-                            .modelId(aiClientModel.getModelId())
+                            .modelId(modelId)
                             .apiId(aiClientModel.getApiId())
+                            .toolMcpIds(toolMcpIds)
                             .modelName(aiClientModel.getModelName())
                             .modelType(aiClientModel.getModelType())
                             .build();
@@ -110,38 +122,74 @@ public class AgentRepository implements IAgentRepository {
         if (clientIdList == null || clientIdList.isEmpty()) {
             return List.of();
         }
+
         List<AiClientToolMcpVO> result = new ArrayList<>();
         Set<String> processedMcpIds = new HashSet<>();
 
         for (String clientId : clientIdList) {
-            // 1. 通过clientId查询关联的tool_mcp配置
-            List<AiClientConfig> configs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT.getCode(), clientId);
-            for (AiClientConfig config: configs) {
-                if("tool_mcp".equals(config.getTargetType())){
-                    String toolMcpId = config.getTargetId();
-                    // 避免重复处理相同的mcpId
-                    if (processedMcpIds.contains(toolMcpId)) {
-                        continue;
-                    }
-                    processedMcpIds.add(toolMcpId);
-                    // 3. 通过 toolMcpId 查询 MCP工具配置
-                    AiClientToolMcp aiClientToolMcp = aiClientToolMcpDao.queryByMcpId(toolMcpId);
-                    if (aiClientToolMcp != null && aiClientToolMcp.getStatus() == 1) {
-                        // 4. 封装返回的VO对象
-                        AiClientToolMcpVO aiClientToolMcpVO = AiClientToolMcpVO.builder()
-                                .mcpId(aiClientToolMcp.getMcpId())
-                                .mcpName(aiClientToolMcp.getMcpName())
-                                .transportType(aiClientToolMcp.getTransportType())
-                                .transportConfig(aiClientToolMcp.getTransportConfig())
-                                .requestTimeout(aiClientToolMcp.getRequestTimeout())
-                                .build();
+            // 1. 通过clientId查询关联的model配置
+            List<AiClientConfig> clientConfigs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT.getCode(), clientId);
 
-                        result.add(aiClientToolMcpVO);
+            for (AiClientConfig clientConfig : clientConfigs) {
+                if (AI_CLIENT_MODEL.getCode().equals(clientConfig.getTargetType()) && clientConfig.getStatus() == 1) {
+                    String modelId = clientConfig.getTargetId();
+
+                    // 2. 通过modelId查询关联的tool_mcp配置
+                    List<AiClientConfig> modelConfigs = aiClientConfigDao.queryBySourceTypeAndId(AI_CLIENT_MODEL.getCode(), modelId);
+
+                    for (AiClientConfig modelConfig : modelConfigs) {
+                        if (AI_CLIENT_TOOL_MCP.getCode().equals(modelConfig.getTargetType()) && modelConfig.getStatus() == 1) {
+                            String mcpId = modelConfig.getTargetId();
+
+                            // 避免重复处理相同的mcpId
+                            if (processedMcpIds.contains(mcpId)) {
+                                continue;
+                            }
+                            processedMcpIds.add(mcpId);
+
+                            // 3. 通过mcpId查询ai_client_tool_mcp表获取MCP工具配置
+                            AiClientToolMcp toolMcp = aiClientToolMcpDao.queryByMcpId(mcpId);
+                            if (toolMcp != null && toolMcp.getStatus() == 1) {
+                                // 4. 转换为VO对象
+                                AiClientToolMcpVO mcpVO = AiClientToolMcpVO.builder()
+                                        .mcpId(toolMcp.getMcpId())
+                                        .mcpName(toolMcp.getMcpName())
+                                        .transportType(toolMcp.getTransportType())
+                                        .transportConfig(toolMcp.getTransportConfig())
+                                        .requestTimeout(toolMcp.getRequestTimeout())
+                                        .build();
+
+                                String transportConfig = toolMcp.getTransportConfig();
+                                String transportType = toolMcp.getTransportType();
+
+                                try {
+                                    if ("sse".equals(transportType)) {
+                                        // 解析SSE配置
+                                        ObjectMapper objectMapper = new ObjectMapper();
+                                        AiClientToolMcpVO.TransportConfigSse transportConfigSse = objectMapper.readValue(transportConfig, AiClientToolMcpVO.TransportConfigSse.class);
+                                        mcpVO.setTransportConfigSse(transportConfigSse);
+                                    } else if ("stdio".equals(transportType)) {
+                                        // 解析STDIO配置
+                                        Map<String, AiClientToolMcpVO.TransportConfigStdio.Stdio> stdio = JSON.parseObject(transportConfig,
+                                                new TypeReference<>() {
+                                                });
+
+                                        AiClientToolMcpVO.TransportConfigStdio transportConfigStdio = new AiClientToolMcpVO.TransportConfigStdio();
+                                        transportConfigStdio.setStdio(stdio);
+
+                                        mcpVO.setTransportConfigStdio(transportConfigStdio);
+                                    }
+                                } catch (Exception e) {
+                                    log.error("解析传输配置失败: {}", e.getMessage(), e);
+                                }
+                                result.add(mcpVO);
+                            }
+                        }
                     }
                 }
-
             }
         }
+
         return result;
     }
 

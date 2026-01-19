@@ -1,14 +1,18 @@
 package cn.bugstack.ai.domain.agent.model.valobj;
 
-import lombok.Builder;
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
+import java.util.List;
+
+/**
+ * 聊天模型配置，值对象
+ * @author xiaofuge bugstack.cn @小傅哥
+ * 2025/6/27 17:43
+ */
 @Data
-@Getter
-@Setter
 @Builder
+@AllArgsConstructor
+@NoArgsConstructor
 public class AiClientModelVO {
 
     /**
@@ -20,6 +24,11 @@ public class AiClientModelVO {
      * 关联的API配置ID
      */
     private String apiId;
+
+    /**
+     * 关联的Mcp工具配置ID
+     */
+    private List<String> toolMcpIds;
 
     /**
      * 模型名称
