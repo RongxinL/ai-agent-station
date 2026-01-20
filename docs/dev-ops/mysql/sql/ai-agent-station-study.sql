@@ -172,35 +172,35 @@ VALUES
 UNLOCK TABLES;
 
 
-# 转储表 ai_client_api
-# ------------------------------------------------------------
-
-DROP TABLE IF EXISTS `ai_client_api`;
-
-CREATE TABLE `ai_client_api` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键ID',
-  `api_id` varchar(64) NOT NULL COMMENT '全局唯一配置ID',
-  `base_url` varchar(255) NOT NULL COMMENT 'API基础URL',
-  `api_key` varchar(255) NOT NULL COMMENT 'API密钥',
-  `completions_path` varchar(255) NOT NULL COMMENT '补全API路径',
-  `embeddings_path` varchar(255) NOT NULL COMMENT '嵌入API路径',
-  `status` tinyint NOT NULL DEFAULT '1' COMMENT '状态：0-禁用，1-启用',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_api_id` (`api_id`),
-  KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OpenAI API配置表';
-
-LOCK TABLES `ai_client_api` WRITE;
-/*!40000 ALTER TABLE `ai_client_api` DISABLE KEYS */;
-
-INSERT INTO `ai_client_api` (`id`, `api_id`, `base_url`, `api_key`, `completions_path`, `embeddings_path`, `status`, `create_time`, `update_time`)
-VALUES
-	(1,'1001','https://apis.itedus.cn','sk-lIqVNiHon00O6veJ15Cc57DaF5Dd401f93B3A107B4B3677e','v1/chat/completions','v1/embeddings',1,'2025-06-14 12:33:22','2025-06-14 12:33:22');
-
-/*!40000 ALTER TABLE `ai_client_api` ENABLE KEYS */;
-UNLOCK TABLES;
+# # 转储表 ai_client_api
+# # ------------------------------------------------------------
+#
+# DROP TABLE IF EXISTS `ai_client_api`;
+#
+# CREATE TABLE `ai_client_api` (
+#   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键ID',
+#   `api_id` varchar(64) NOT NULL COMMENT '全局唯一配置ID',
+#   `base_url` varchar(255) NOT NULL COMMENT 'API基础URL',
+#   `api_key` varchar(255) NOT NULL COMMENT 'API密钥',
+#   `completions_path` varchar(255) NOT NULL COMMENT '补全API路径',
+#   `embeddings_path` varchar(255) NOT NULL COMMENT '嵌入API路径',
+#   `status` tinyint NOT NULL DEFAULT '1' COMMENT '状态：0-禁用，1-启用',
+#   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+#   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+#   PRIMARY KEY (`id`),
+#   UNIQUE KEY `uk_api_id` (`api_id`),
+#   KEY `idx_status` (`status`)
+# ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OpenAI API配置表';
+#
+# LOCK TABLES `ai_client_api` WRITE;
+# /*!40000 ALTER TABLE `ai_client_api` DISABLE KEYS */;
+#
+# INSERT INTO `ai_client_api` (`id`, `api_id`, `base_url`, `api_key`, `completions_path`, `embeddings_path`, `status`, `create_time`, `update_time`)
+# VALUES
+# 	(1,'1001','https://apis.itedus.cn','sk-lIqVNiHon00O6veJ15Cc57DaF5Dd401f93B3A107B4B3677e','v1/chat/completions','v1/embeddings',1,'2025-06-14 12:33:22','2025-06-14 12:33:22');
+#
+# /*!40000 ALTER TABLE `ai_client_api` ENABLE KEYS */;
+# UNLOCK TABLES;
 
 
 # 转储表 ai_client_config
@@ -240,36 +240,36 @@ VALUES
 /*!40000 ALTER TABLE `ai_client_config` ENABLE KEYS */;
 UNLOCK TABLES;
 
-
-# 转储表 ai_client_model
-# ------------------------------------------------------------
-
-DROP TABLE IF EXISTS `ai_client_model`;
-
-CREATE TABLE `ai_client_model` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键ID',
-  `model_id` varchar(64) NOT NULL COMMENT '全局唯一模型ID',
-  `api_id` varchar(64) NOT NULL COMMENT '关联的API配置ID',
-  `model_name` varchar(64) NOT NULL COMMENT '模型名称',
-  `model_type` varchar(32) NOT NULL COMMENT '模型类型：openai、deepseek、claude',
-  `status` tinyint NOT NULL DEFAULT '1' COMMENT '状态：0-禁用，1-启用',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_model_id` (`model_id`),
-  KEY `idx_api_config_id` (`api_id`),
-  KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='聊天模型配置表';
-
-LOCK TABLES `ai_client_model` WRITE;
-/*!40000 ALTER TABLE `ai_client_model` DISABLE KEYS */;
-
-INSERT INTO `ai_client_model` (`id`, `model_id`, `api_id`, `model_name`, `model_type`, `status`, `create_time`, `update_time`)
-VALUES
-	(1,'2001','1001','gpt-4.1-mini','openai',1,'2025-06-14 12:33:47','2025-06-14 12:33:47');
-
-/*!40000 ALTER TABLE `ai_client_model` ENABLE KEYS */;
-UNLOCK TABLES;
+#
+# # 转储表 ai_client_model
+# # ------------------------------------------------------------
+#
+# DROP TABLE IF EXISTS `ai_client_model`;
+#
+# CREATE TABLE `ai_client_model` (
+#   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键ID',
+#   `model_id` varchar(64) NOT NULL COMMENT '全局唯一模型ID',
+#   `api_id` varchar(64) NOT NULL COMMENT '关联的API配置ID',
+#   `model_name` varchar(64) NOT NULL COMMENT '模型名称',
+#   `model_type` varchar(32) NOT NULL COMMENT '模型类型：openai、deepseek、claude',
+#   `status` tinyint NOT NULL DEFAULT '1' COMMENT '状态：0-禁用，1-启用',
+#   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+#   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+#   PRIMARY KEY (`id`),
+#   UNIQUE KEY `uk_model_id` (`model_id`),
+#   KEY `idx_api_config_id` (`api_id`),
+#   KEY `idx_status` (`status`)
+# ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='聊天模型配置表';
+#
+# LOCK TABLES `ai_client_model` WRITE;
+# /*!40000 ALTER TABLE `ai_client_model` DISABLE KEYS */;
+#
+# INSERT INTO `ai_client_model` (`id`, `model_id`, `api_id`, `model_name`, `model_type`, `status`, `create_time`, `update_time`)
+# VALUES
+# 	(1,'2001','1001','gpt-4.1-mini','openai',1,'2025-06-14 12:33:47','2025-06-14 12:33:47');
+#
+# /*!40000 ALTER TABLE `ai_client_model` ENABLE KEYS */;
+# UNLOCK TABLES;
 
 
 # 转储表 ai_client_rag_order
