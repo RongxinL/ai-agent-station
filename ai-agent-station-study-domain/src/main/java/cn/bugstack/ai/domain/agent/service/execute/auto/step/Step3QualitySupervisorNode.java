@@ -1,5 +1,6 @@
 package cn.bugstack.ai.domain.agent.service.execute.auto.step;
 
+import cn.bugstack.ai.domain.agent.model.entity.AutoAgentExecuteResultEntity;
 import cn.bugstack.ai.domain.agent.model.entity.ExecuteCommandEntity;
 import cn.bugstack.ai.domain.agent.model.valobj.AiAgentClientFlowConfigVO;
 import cn.bugstack.ai.domain.agent.model.valobj.enums.AiAgentClientTypeEnumVO;
@@ -58,7 +59,7 @@ public class Step3QualitySupervisorNode extends AbstractExecuteSupport {
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 1024))
                 .call().content();
 
-        parseSupervisionResult(dynamicContext.getStep(), supervisionResult);
+        parseSupervisionResult(dynamicContext, supervisionResult, executeCommandEntity.getSessionId());
 
         // 4. 根据监督结果决定是否需要重新执行
         String currentTask = "";
@@ -111,34 +112,52 @@ public class Step3QualitySupervisorNode extends AbstractExecuteSupport {
     /**
      * 解析监督结果
      */
-    private void parseSupervisionResult(int step, String supervisionResult) {
-        log.info("\n🔍 === 第 {} 步监督结果 ===", step);
+    private void parseSupervisionResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                        String supervisionResult, String sessionId) {
+        log.info("\n🔍 === 第 {} 步监督结果 ===", dynamicContext.getStep());
 
         String[] lines = supervisionResult.split("\n");
         String currentSection = "";
+        StringBuilder sectionContent = new StringBuilder(); // 分析的内容
 
         for (String line : lines) {
             line = line.trim();
             if (line.isEmpty()) continue;
 
             if (line.contains("质量评估:")) {
-                currentSection = "assessment";
+                // 发送上一个section的内容
+                sendSupervisionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "supervision_assessment";
                 log.info("\n📊 质量评估:");
                 continue;
             } else if (line.contains("问题识别:")) {
-                currentSection = "issues";
+                // 发送上一个section的内容
+                sendSupervisionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "supervision_issues";
                 log.info("\n⚠️ 问题识别:");
                 continue;
             } else if (line.contains("改进建议:")) {
-                currentSection = "suggestions";
+                // 发送上一个section的内容
+                sendSupervisionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "supervision_suggestions";
                 log.info("\n💡 改进建议:");
                 continue;
             } else if (line.contains("质量评分:")) {
-                currentSection = "score";
+                // 发送上一个section的内容
+                sendSupervisionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "supervision_score";
                 String score = line.substring(line.indexOf(":") + 1).trim();
                 log.info("\n📊 质量评分: {}", score);
+                sectionContent.append(score);
                 continue;
             } else if (line.contains("是否通过:")) {
+                // 发送上一个section的内容
+                sendSupervisionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
                 currentSection = "pass";
                 String status = line.substring(line.indexOf(":") + 1).trim();
                 if (status.equals("PASS")) {
@@ -148,17 +167,26 @@ public class Step3QualitySupervisorNode extends AbstractExecuteSupport {
                 } else {
                     log.info("\n🔧 检查结果: 需要优化");
                 }
+                sectionContent.append(status);
                 continue;
             }
 
+            // 收集当前部分的内容
+            if (!currentSection.isEmpty()) {
+                if (!sectionContent.isEmpty()) {
+                    sectionContent.append("\n");
+                }
+                sectionContent.append(line);
+            }
+
             switch (currentSection) {
-                case "assessment":
+                case "supervision_assessment":
                     log.info("   📋 {}", line);
                     break;
-                case "issues":
+                case "supervision_issues":
                     log.info("   ⚠️ {}", line);
                     break;
-                case "suggestions":
+                case "supervision_suggestions":
                     log.info("   💡 {}", line);
                     break;
                 default:
@@ -166,7 +194,40 @@ public class Step3QualitySupervisorNode extends AbstractExecuteSupport {
                     break;
             }
         }
+
+        // 发送最后一个部分的内容
+        sendSupervisionSubResult(dynamicContext, currentSection, sectionContent.toString(), sessionId);
+
+        // 发送完整的监督结果
+        sendSupervisionResult(dynamicContext, supervisionResult, sessionId);
     }
+
+    /**
+     * 发送监督结果到流式输出
+     */
+    private void sendSupervisionResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                     String supervisionResult, String sessionId) {
+        AutoAgentExecuteResultEntity result = AutoAgentExecuteResultEntity.createSupervisionResult(
+                dynamicContext.getStep(), supervisionResult, sessionId);
+        sendSseResult(dynamicContext, result);
+    }
+
+    /**
+     * 发送监督阶段细分结果 到 流式输出
+     * @param dynamicContext
+     * @param subType
+     * @param content
+     * @param sessionId
+     */
+    private void sendSupervisionSubResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                          String subType, String content, String sessionId) {
+        if(!subType.isEmpty() && !content.isEmpty()){
+            AutoAgentExecuteResultEntity supervisionSubResult = AutoAgentExecuteResultEntity.createSupervisionSubResult(
+                    dynamicContext.getStep(), subType, content, sessionId);
+            sendSseResult(dynamicContext, supervisionSubResult);
+        }
+    }
+
 
     /**
      * 提取下一步任务

@@ -1,5 +1,6 @@
 package cn.bugstack.ai.domain.agent.service.execute.auto.step;
 
+import cn.bugstack.ai.domain.agent.model.entity.AutoAgentExecuteResultEntity;
 import cn.bugstack.ai.domain.agent.model.entity.ExecuteCommandEntity;
 import cn.bugstack.ai.domain.agent.model.valobj.AiAgentClientFlowConfigVO;
 import cn.bugstack.ai.domain.agent.model.valobj.enums.AiAgentClientTypeEnumVO;
@@ -51,7 +52,7 @@ public class Step2PrecisionExecutorNode extends AbstractExecuteSupport {
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 1024))
                 .call().content();
 
-        parseExecutionResult(dynamicContext.getStep(), executionResult);
+        parseExecutionResult(dynamicContext, executionResult, executeCommandEntity.getSessionId());
 
         // 4. 将执行结果保存到动态上下文
         dynamicContext.setValue("executionResult", executionResult);
@@ -75,51 +76,90 @@ public class Step2PrecisionExecutorNode extends AbstractExecuteSupport {
     /**
      * 解析执行结果
      */
-    private void parseExecutionResult(int step, String executionResult) {
+    private void parseExecutionResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                      String executionResult, String sessionId) {
+        int step = dynamicContext.getStep();
         log.info("\n⚡ === 第 {} 步执行结果 ===", step);
 
         String[] lines = executionResult.split("\n");
         String currentSection = "";
+        StringBuilder sectionContent = new StringBuilder(); // 分析的内容
+
 
         for (String line : lines) {
             line = line.trim();
             if (line.isEmpty()) continue;
 
             if (line.contains("执行目标:")) {
-                currentSection = "target";
+                // 发送上一个section的内容
+                sendExecutionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "execution_target";
                 log.info("\n🎯 执行目标:");
                 continue;
             } else if (line.contains("执行过程:")) {
-                currentSection = "process";
+                // 发送上一个section的内容
+                sendExecutionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "execution_process";
                 log.info("\n🔧 执行过程:");
                 continue;
             } else if (line.contains("执行结果:")) {
-                currentSection = "result";
+                // 发送上一个section的内容
+                sendExecutionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "execution_result";
                 log.info("\n📈 执行结果:");
                 continue;
             } else if (line.contains("质量检查:")) {
-                currentSection = "quality";
+                // 发送上一个section的内容
+                sendExecutionSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "execution_quality";
                 log.info("\n🔍 质量检查:");
                 continue;
             }
 
-            switch (currentSection) {
-                case "target":
-                    log.info("   🎯 {}", line);
-                    break;
-                case "process":
-                    log.info("   ⚙️ {}", line);
-                    break;
-                case "result":
-                    log.info("   📊 {}", line);
-                    break;
-                case "quality":
-                    log.info("   ✅ {}", line);
-                    break;
-                default:
-                    log.info("   📝 {}", line);
-                    break;
+            // 收集当前section的内容
+            if (!currentSection.isEmpty()) {
+                sectionContent.append(line).append("\n");
+                switch (currentSection) {
+                    case "execution_target":
+                        log.info("   🎯 {}", line);
+                        break;
+                    case "execution_process":
+                        log.info("   ⚙️ {}", line);
+                        break;
+                    case "execution_result":
+                        log.info("   📊 {}", line);
+                        break;
+                    case "execution_quality":
+                        log.info("   ✅ {}", line);
+                        break;
+                    default:
+                        log.info("   📝 {}", line);
+                        break;
+                }
             }
+        }
+
+        // 发送最后一个section的内容
+        sendExecutionSubResult(dynamicContext, currentSection, sectionContent.toString(), sessionId);
+    }
+
+    /**
+     * 发送执行阶段细分结果 到 流式输出
+     * @param dynamicContext
+     * @param subType
+     * @param content
+     * @param sessionId
+     */
+    private void sendExecutionSubResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                        String subType, String content, String sessionId) {
+        if(!subType.isEmpty() && !content.isEmpty()){
+            AutoAgentExecuteResultEntity executionSubResult = AutoAgentExecuteResultEntity.createExecutionSubResult(
+                    dynamicContext.getStep(), subType, content, sessionId);
+            sendSseResult(dynamicContext, executionSubResult);
         }
     }
 }

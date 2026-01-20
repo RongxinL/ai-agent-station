@@ -1,5 +1,6 @@
 package cn.bugstack.ai.domain.agent.service.execute.auto.step;
 
+import cn.bugstack.ai.domain.agent.model.entity.AutoAgentExecuteResultEntity;
 import cn.bugstack.ai.domain.agent.model.entity.ExecuteCommandEntity;
 import cn.bugstack.ai.domain.agent.model.valobj.AiAgentClientFlowConfigVO;
 import cn.bugstack.ai.domain.agent.model.valobj.enums.AiAgentClientTypeEnumVO;
@@ -30,6 +31,7 @@ public class Step1AnalyzerNode extends AbstractExecuteSupport {
 
         log.info("\n📊 阶段1: 任务状态分析");
         // 1. 构建prompt
+        // todo 优化prompt
         String analysisPrompt = String.format("""
                         **原始用户需求:** %s
                         
@@ -65,7 +67,7 @@ public class Step1AnalyzerNode extends AbstractExecuteSupport {
                 .call().content();
 
         assert analysisResult != null;
-        parseAnalysisResult(dynamicContext.getStep(), analysisResult);
+        parseAnalysisResult(dynamicContext, analysisResult, executeCommandEntity.getSessionId());
 
         // 4. 更新 动态上下文
         dynamicContext.setValue("analysisResult", analysisResult);
@@ -94,58 +96,104 @@ public class Step1AnalyzerNode extends AbstractExecuteSupport {
     /**
      * 解析任务分析结果
      */
-    private void parseAnalysisResult(int step, String analysisResult) {
+    private void parseAnalysisResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext, String analysisResult, String sessionId) {
+        int step = dynamicContext.getStep();
         log.info("\n📊 === 第 {} 步分析结果 ===", step);
 
         String[] lines = analysisResult.split("\n");
-        String currentSection = "";
+        String currentSection = "";     // 分析的维度：任务状态、执行历史、下一步策略、完成度评估
+        StringBuilder sectionContent = new StringBuilder(); // 分析的内容
 
+        // 按行遍历分析结果
         for (String line : lines) {
             line = line.trim();
             if (line.isEmpty()) continue;
 
             if (line.contains("任务状态分析:")) {
-                currentSection = "status";
+                // 发送上一个section的内容
+                sendAnalysisSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "analysis_status";
                 log.info("\n🎯 任务状态分析:");
                 continue;
             } else if (line.contains("执行历史评估:")) {
-                currentSection = "history";
+                // 发送上一个section的内容
+                sendAnalysisSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "analysis_history";
                 log.info("\n📈 执行历史评估:");
                 continue;
             } else if (line.contains("下一步策略:")) {
-                currentSection = "strategy";
+                // 发送上一个section的内容
+                sendAnalysisSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "analysis_strategy";
                 log.info("\n🚀 下一步策略:");
                 continue;
             } else if (line.contains("完成度评估:")) {
-                currentSection = "progress";
+                // 发送上一个section的内容
+                sendAnalysisSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "analysis_progress";
                 String progress = line.substring(line.indexOf(":") + 1).trim();
                 log.info("\n📊 完成度评估: {}", progress);
                 continue;
             } else if (line.contains("任务状态:")) {
-                currentSection = "task_status";
+                // 发送上一个section的内容
+                sendAnalysisSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
+                sectionContent = new StringBuilder();
+                currentSection = "analysis_task_status";
                 String status = line.substring(line.indexOf(":") + 1).trim();
                 if (status.equals("COMPLETED")) {
                     log.info("\n✅ 任务状态: 已完成");
                 } else {
                     log.info("\n🔄 任务状态: 继续执行");
                 }
+                sectionContent.append(line).append("\n");
                 continue;
             }
 
-            switch (currentSection) {
-                case "status":
-                    log.info("   📋 {}", line);
-                    break;
-                case "history":
-                    log.info("   📊 {}", line);
-                    break;
-                case "strategy":
-                    log.info("   🎯 {}", line);
-                    break;
-                default:
-                    log.info("   📝 {}", line);
-                    break;
+            // 收集当前section的内容
+            if (!currentSection.isEmpty()) {
+                sectionContent.append(line).append("\n");
+                switch (currentSection) {
+                    case "analysis_status":
+                        log.info("   📋 {}", line);
+                        break;
+                    case "analysis_history":
+                        log.info("   📊 {}", line);
+                        break;
+                    case "analysis_strategy":
+                        log.info("   🎯 {}", line);
+                        break;
+                    default:
+                        log.info("   📝 {}", line);
+                        break;
+                }
             }
         }
+
+        // 发送最后一个section的内容
+        sendAnalysisSubResult(dynamicContext, currentSection,sectionContent.toString(), sessionId);
     }
+
+    /**
+     * 发送分析阶段细分结果 到 流式输出
+     * @param dynamicContext
+     * @param subType 子类型标识，用于前端细粒度展示
+     * @param content 数据内容
+     * @param sessionId 会话ID
+     */
+    private void sendAnalysisSubResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                       String subType, String content, String sessionId) {
+        if(!subType.isEmpty() && !content.isEmpty()){
+            AutoAgentExecuteResultEntity analysisSubResult = AutoAgentExecuteResultEntity.createAnalysisSubResult(
+                    dynamicContext.getStep(), subType, content, sessionId);
+            sendSseResult(dynamicContext, analysisSubResult);
+        }
+
+
+    }
+
+
 }

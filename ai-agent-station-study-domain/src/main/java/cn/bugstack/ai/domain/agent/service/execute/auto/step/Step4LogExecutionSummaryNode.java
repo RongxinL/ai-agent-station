@@ -1,5 +1,6 @@
 package cn.bugstack.ai.domain.agent.service.execute.auto.step;
 
+import cn.bugstack.ai.domain.agent.model.entity.AutoAgentExecuteResultEntity;
 import cn.bugstack.ai.domain.agent.model.entity.ExecuteCommandEntity;
 import cn.bugstack.ai.domain.agent.model.valobj.AiAgentClientFlowConfigVO;
 import cn.bugstack.ai.domain.agent.model.valobj.enums.AiAgentClientTypeEnumVO;
@@ -98,7 +99,7 @@ public class Step4LogExecutionSummaryNode extends AbstractExecuteSupport {
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 50))
                 .call().content();
 
-        logFinalReport(summaryResult);
+        logFinalReport(dynamicContext, summaryResult, executeCommandEntity.getSessionId());
 
         // 2.3 将总结结果保存到上下文
         dynamicContext.setValue("finalSummary", summaryResult);
@@ -107,13 +108,34 @@ public class Step4LogExecutionSummaryNode extends AbstractExecuteSupport {
     /**
      * 输出最终总结报告
      */
-    private void logFinalReport(String summaryResult) {
+    private void logFinalReport(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                String summaryResult, String sessionId) {
         log.info("\n📋 === 最终总结报告 ===");
 
         String[] lines = summaryResult.split("\n");
+        String currentSection = "summary_overview";
+        StringBuilder sectionContent = new StringBuilder();
+
         for (String line : lines) {
             line = line.trim();
             if (line.isEmpty()) continue;
+
+            // 检测是否开始新的总结部分
+            String newSection = detectSummarySection(line);
+            if (newSection != null && !newSection.equals(currentSection)) {
+                // 发送前一个部分的内容
+                if (!sectionContent.isEmpty()) {
+                    sendSummarySubResult(dynamicContext, currentSection, sectionContent.toString(), sessionId);
+                }
+                currentSection = newSection;
+                sectionContent.setLength(0);
+            }
+
+            // 收集当前部分的内容
+            if (!sectionContent.isEmpty()) {
+                sectionContent.append("\n");
+            }
+            sectionContent.append(line);
 
             // 根据内容类型添加不同图标
             if (line.contains("已完成") || line.contains("完成的工作")) {
@@ -128,5 +150,66 @@ public class Step4LogExecutionSummaryNode extends AbstractExecuteSupport {
                 log.info("📝 {}", line);
             }
         }
+
+        // 发送最后一个部分的内容
+        if (!sectionContent.isEmpty()) {
+            sendSummarySubResult(dynamicContext, currentSection, sectionContent.toString(), sessionId);
+        }
+
+        // 发送完整的总结结果
+        sendSummaryResult(dynamicContext, summaryResult, sessionId);
+
+        // 发送完成标识
+        sendCompleteResult(dynamicContext, sessionId);
     }
+
+    /**
+     * 发送总结结果到流式输出
+     */
+    private void sendSummaryResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                 String summaryResult, String sessionId) {
+        AutoAgentExecuteResultEntity result = AutoAgentExecuteResultEntity.createSummaryResult(
+                 summaryResult, sessionId);
+        sendSseResult(dynamicContext, result);
+    }
+
+    /**
+     * 发送总结阶段细分结果到流式输出
+     */
+    private void sendSummarySubResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                     String subType, String content, String sessionId) {
+        AutoAgentExecuteResultEntity result = AutoAgentExecuteResultEntity.createSummarySubResult(
+                subType, content, sessionId);
+        sendSseResult(dynamicContext, result);
+    }
+
+    /**
+     * 发送完成标识到流式输出
+     */
+    private void sendCompleteResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext, String sessionId) {
+        AutoAgentExecuteResultEntity result = AutoAgentExecuteResultEntity.createCompleteResult(sessionId);
+        sendSseResult(dynamicContext, result);
+        log.info("✅ 已发送完成标识");
+    }
+
+    /**
+     * 检测总结部分标识
+     */
+    private String detectSummarySection(String content) {
+        if (content.contains("已完成的工作") || content.contains("完成的工作") || content.contains("工作内容和成果")) {
+            return "completed_work";
+        } else if (content.contains("未完成的原因") || content.contains("未完成原因")) {
+            return "incomplete_reasons";
+        } else if (content.contains("关键因素") || content.contains("完成的关键因素")) {
+            return "key_factors";
+        } else if (content.contains("执行效率") || content.contains("执行效率和质量")) {
+            return "efficiency_quality";
+        } else if (content.contains("完成剩余任务的建议") || content.contains("建议") || content.contains("优化建议") || content.contains("经验总结")) {
+            return "suggestions";
+        } else if (content.contains("整体执行效果") || content.contains("评估")) {
+            return "evaluation";
+        }
+        return null;
+    }
+
 }

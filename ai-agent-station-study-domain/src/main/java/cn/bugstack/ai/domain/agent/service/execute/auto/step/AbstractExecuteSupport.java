@@ -2,11 +2,13 @@ package cn.bugstack.ai.domain.agent.service.execute.auto.step;
 
 import cn.bugstack.ai.domain.agent.adapter.repository.IAgentRepository;
 import cn.bugstack.ai.domain.agent.model.entity.ArmoryCommandEntity;
+import cn.bugstack.ai.domain.agent.model.entity.AutoAgentExecuteResultEntity;
 import cn.bugstack.ai.domain.agent.model.entity.ExecuteCommandEntity;
 import cn.bugstack.ai.domain.agent.service.armory.factory.DefaultArmoryStrategyFactory;
 import cn.bugstack.ai.domain.agent.service.execute.auto.step.factory.DefaultAutoAgentExecuteStrategyFactory;
 import cn.bugstack.wrench.design.framework.tree.AbstractMultiThreadStrategyRouter;
 import cn.bugstack.wrench.design.framework.tree.StrategyHandler;
+import com.alibaba.fastjson.JSON;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
@@ -15,6 +17,7 @@ import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.ApplicationContext;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
@@ -69,4 +72,24 @@ public abstract class AbstractExecuteSupport extends AbstractMultiThreadStrategy
         return (T) applicationContext.getBean(beanName);
     }
 
+    /**
+     * 发送sse结果
+     * @param dynamicContext
+     * @param result
+     */
+    protected void sendSseResult(DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext,
+                                 AutoAgentExecuteResultEntity result){
+        try{
+            ResponseBodyEmitter emitter = dynamicContext.getValue("emitter");
+            if(emitter != null){
+                // 发送sse格式的数据
+                String sseData = "data: " + JSON.toJSONString(result) + "\n\n";
+                emitter.send(sseData);
+            }
+
+        } catch (Exception e) {
+            log.error("发送sse数据失败: {}", e.getMessage());
+        }
+
+    }
 }
