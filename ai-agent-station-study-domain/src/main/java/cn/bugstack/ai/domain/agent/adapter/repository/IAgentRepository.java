@@ -31,4 +31,7 @@ public interface IAgentRepository {
 
     /* 根据 模型ID列表 查询 AI客户端模型 VO列表 */
     List<AiClientModelVO> queryAiClientModelVOListByModelIds(List<String> modelIdList);
+
+    /* 根据 AgentID 查询 AI客户端工作流VO Map <客户端类型->客户端流配置VO> */
+    Map<String, AiAgentClientFlowConfigVO> queryAiAgentClientFlowConfigVOMapByAgentId(String aiAgentId);
 }
