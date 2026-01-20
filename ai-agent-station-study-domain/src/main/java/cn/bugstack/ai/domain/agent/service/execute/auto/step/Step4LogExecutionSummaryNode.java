@@ -73,20 +73,8 @@ public class Step4LogExecutionSummaryNode extends AbstractExecuteSupport {
     private void generateFinalReport(ExecuteCommandEntity executeCommandEntity, DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext) {
         log.info("\n--- 生成未完成任务的总结报告 ---");
         // 2.1 构建总结提示词
-        String summaryPrompt = String.format("""
-                    请对以下未完成的任务执行过程进行总结分析：
+        String summaryPrompt = getSummaryPrompt(executeCommandEntity, dynamicContext, dynamicContext.isCompleted());
 
-                    **原始用户需求:** %s
-
-                    **执行历史:**
-                    %s
-
-                    **分析要求:**
-                    1. 总结已完成的工作内容
-                    2. 分析未完成的原因
-                    3. 提出完成剩余任务的建议
-                    4. 评估整体执行效果
-                    """, executeCommandEntity.getMessage(), dynamicContext.getExecutionHistory().toString());
         // 2.2 获取 对话客户端 - 使用任务分析客户端进行总结
         Map<String, AiAgentClientFlowConfigVO> aiAgentClientFlowConfigVOMap = dynamicContext.getAiAgentClientFlowConfigVOMap();
         // todo  RESPONSE_ASSISTANT
@@ -103,6 +91,51 @@ public class Step4LogExecutionSummaryNode extends AbstractExecuteSupport {
 
         // 2.3 将总结结果保存到上下文
         dynamicContext.setValue("finalSummary", summaryResult);
+    }
+
+    private static String getSummaryPrompt(ExecuteCommandEntity requestParameter, DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext, boolean isCompleted) {
+        String summaryPrompt;
+        if (isCompleted) {
+            summaryPrompt = String.format("""
+                    基于以下执行过程，请直接回答用户的原始问题，提供最终的答案和结果：
+                    
+                    **用户原始问题:** %s
+                    
+                    **执行历史和过程:**
+                    %s
+                    
+                    **要求:**
+                    1. 直接回答用户的原始问题
+                    2. 基于执行过程中获得的信息和结果
+                    3. 提供具体、实用的最终答案
+                    4. 如果是要求制定计划、列表等，请直接给出完整的内容
+                    5. 避免只描述执行过程，重点是最终答案
+                    
+                    请直接给出用户问题的最终答案：
+                    """,
+                    requestParameter.getMessage(),
+                    dynamicContext.getExecutionHistory().toString());
+        } else {
+            summaryPrompt = String.format("""
+                    虽然任务未完全执行完成，但请基于已有的执行过程，尽力回答用户的原始问题：
+                    
+                    **用户原始问题:** %s
+                    
+                    **已执行的过程和获得的信息:**
+                    %s
+                    
+                    **要求:**
+                    1. 基于已有信息，尽力回答用户的原始问题
+                    2. 如果信息不足，说明哪些部分无法完成并给出原因
+                    3. 提供已能确定的部分答案
+                    4. 给出完成剩余部分的具体建议
+                    
+                    请基于现有信息给出用户问题的答案：
+                    """,
+                    requestParameter.getMessage(),
+                    dynamicContext.getExecutionHistory().toString());
+        }
+        return summaryPrompt;
     }
 
     /**
