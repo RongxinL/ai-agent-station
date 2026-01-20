@@ -57,6 +57,10 @@ spring:
       embedding:
         options:
           model: text-embedding-v1  # 使用阿里云DashScope支持的嵌入模型
+    agent:
+      auto-config:    # 自动装配chatclient
+        enabled: true
+        client-ids: 3101,3102,3103,3104
 
 # MyBatis 配置【如需使用记得打开】
 #mybatis:

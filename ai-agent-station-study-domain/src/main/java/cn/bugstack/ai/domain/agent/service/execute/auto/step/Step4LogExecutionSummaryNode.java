@@ -88,6 +88,7 @@ public class Step4LogExecutionSummaryNode extends AbstractExecuteSupport {
                     """, executeCommandEntity.getMessage(), dynamicContext.getExecutionHistory().toString());
         // 2.2 获取 对话客户端 - 使用任务分析客户端进行总结
         Map<String, AiAgentClientFlowConfigVO> aiAgentClientFlowConfigVOMap = dynamicContext.getAiAgentClientFlowConfigVOMap();
+        // todo  RESPONSE_ASSISTANT
         AiAgentClientFlowConfigVO aiAgentClientFlowConfigVO = aiAgentClientFlowConfigVOMap.get(AiAgentClientTypeEnumVO.TASK_ANALYZER_CLIENT.getCode());
         ChatClient reactChatClient = getBean(AiAgentEnumVO.AI_CLIENT.getBeanName(aiAgentClientFlowConfigVO.getClientId()));
         String summaryResult = reactChatClient

@@ -26,7 +26,11 @@ public enum AiAgentClientTypeEnumVO {
     /**
      * 质量监督器客户端
      */
-    QUALITY_SUPERVISOR_CLIENT("QUALITY_SUPERVISOR_CLIENT", "质量监督器客户端");
+    QUALITY_SUPERVISOR_CLIENT("QUALITY_SUPERVISOR_CLIENT", "质量监督器客户端"),
+    /**
+     * 响应助手客户端
+     */
+    RESPONSE_ASSISTANT("RESPONSE_ASSISTANT", "响应助手客户端");
 
     private String code;
     private String desc;
