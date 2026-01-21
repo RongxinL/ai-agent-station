@@ -41,4 +41,9 @@ public class AiAgentClientFlowConfigVO {
      */
     private Integer sequence;
 
+    /**
+     * 步骤提示词
+     */
+    private String stepPrompt;
+
 }
