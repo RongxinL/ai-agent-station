@@ -26,7 +26,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class ElkBlacklistDataTest {
 
     // Elasticsearch配置
-    private static final String ES_HOST = "http://111.228.43.130:9200";
+    private static final String ES_HOST = "111.228.43.130:9200";
     private static final String INDEX_NAME_PREFIX = "group-buy-market-log-";
     
     // 模拟数据

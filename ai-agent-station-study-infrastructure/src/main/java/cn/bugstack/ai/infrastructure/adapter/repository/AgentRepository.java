@@ -473,6 +473,7 @@ public class AgentRepository implements IAgentRepository {
                         .clientName(flowConfig.getClientName())
                         .clientType( AiAgentClientTypeEnumVO.valueOf(flowConfig.getClientType()))
                         .sequence(flowConfig.getSequence())
+                        .stepPrompt(flowConfig.getStepPrompt())
                         .build();
 
                 result.put(flowConfig.getClientType(), configVO);

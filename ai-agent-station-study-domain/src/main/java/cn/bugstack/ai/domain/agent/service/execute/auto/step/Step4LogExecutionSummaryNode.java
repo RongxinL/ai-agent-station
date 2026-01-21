@@ -30,10 +30,8 @@ public class Step4LogExecutionSummaryNode extends AbstractExecuteSupport {
          // 1. 记录执行总结
         logExecutionSummary(dynamicContext.getMaxStep(), dynamicContext.getExecutionHistory(), dynamicContext.isCompleted());
 
-        // 2. 若任务未完成 生成最终总结报告
-        if (!dynamicContext.isCompleted()) {
-            generateFinalReport(executeCommandEntity, dynamicContext);
-        }
+        // 2. 生成最终总结报告
+        generateFinalReport(executeCommandEntity, dynamicContext);
 
         log.info("\n🏁 === 动态多轮执行测试结束 ====");
 
@@ -67,29 +65,36 @@ public class Step4LogExecutionSummaryNode extends AbstractExecuteSupport {
 
     /**
      * 生成最终总结报告
-     * @param executeCommandEntity
+     * @param requestParameter
      * @param dynamicContext
      */
-    private void generateFinalReport(ExecuteCommandEntity executeCommandEntity, DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext) {
-        log.info("\n--- 生成未完成任务的总结报告 ---");
-        // 2.1 构建总结提示词
-        String summaryPrompt = getSummaryPrompt(executeCommandEntity, dynamicContext, dynamicContext.isCompleted());
+    private void generateFinalReport(ExecuteCommandEntity requestParameter, DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext) {
+        try {
+            boolean isCompleted = dynamicContext.isCompleted();
+            log.info("\n--- 生成{}任务的最终答案 ---", isCompleted ? "已完成" : "未完成");
 
-        // 2.2 获取 对话客户端 - 使用任务分析客户端进行总结
-        Map<String, AiAgentClientFlowConfigVO> aiAgentClientFlowConfigVOMap = dynamicContext.getAiAgentClientFlowConfigVOMap();
-        AiAgentClientFlowConfigVO aiAgentClientFlowConfigVO = aiAgentClientFlowConfigVOMap.get(AiAgentClientTypeEnumVO.RESPONSE_ASSISTANT.getCode());
-        ChatClient reactChatClient = getBean(AiAgentEnumVO.AI_CLIENT.getBeanName(aiAgentClientFlowConfigVO.getClientId()));
-        String summaryResult = reactChatClient
-                .prompt(summaryPrompt)
-                .advisors(a -> a
-                        .param(CHAT_MEMORY_CONVERSATION_ID_KEY, executeCommandEntity.getSessionId() + "-summary")
-                        .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 50))
-                .call().content();
+            String summaryPrompt = getSummaryPrompt(requestParameter, dynamicContext, isCompleted);
 
-        logFinalReport(dynamicContext, summaryResult, executeCommandEntity.getSessionId());
+            // 获取对话客户端 - 使用任务分析客户端进行总结
+            AiAgentClientFlowConfigVO aiAgentClientFlowConfigVO = dynamicContext.getAiAgentClientFlowConfigVOMap().get(AiAgentClientTypeEnumVO.RESPONSE_ASSISTANT.getCode());
+            ChatClient chatClient = getBean(AiAgentEnumVO.AI_CLIENT.getBeanName(aiAgentClientFlowConfigVO.getClientId()));
 
-        // 2.3 将总结结果保存到上下文
-        dynamicContext.setValue("finalSummary", summaryResult);
+            String summaryResult = chatClient
+                    .prompt(summaryPrompt)
+                    .advisors(a -> a
+                            .param(CHAT_MEMORY_CONVERSATION_ID_KEY, requestParameter.getSessionId() + "-summary")
+                            .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 50))
+                    .call().content();
+
+            assert summaryResult != null;
+            logFinalReport(dynamicContext, summaryResult, requestParameter.getSessionId());
+
+            // 将总结结果保存到动态上下文中
+            dynamicContext.setValue("finalSummary", summaryResult);
+
+        } catch (Exception e) {
+            log.error("生成最终总结报告时出现异常: {}", e.getMessage(), e);
+        }
     }
 
     private static String getSummaryPrompt(ExecuteCommandEntity requestParameter, DefaultAutoAgentExecuteStrategyFactory.DynamicContext dynamicContext, boolean isCompleted) {

@@ -52,6 +52,41 @@ public class FlowAgentMCPTest {
         log.info("测试结果:{}", JSON.toJSONString(call.getResult()));
     }
 
+    @Test
+    public void test_chat_model_call_es() {
+        OpenAiChatModel chatModel = OpenAiChatModel.builder()
+                .openAiApi(OpenAiApi.builder()
+                        .baseUrl("https://dashscope.aliyuncs.com/compatible-mode/")
+                        .apiKey("sk-38e83301d17a44d7ab38d6b75731f706")
+                        .completionsPath("v1/chat/completions")
+                        .embeddingsPath("v1/embeddings")
+                        .build())
+                .defaultOptions(OpenAiChatOptions.builder()
+//                        .model("qwen3-vl-flash")
+                        .model("qwen-plus")
+                        .toolCallbacks(new SyncMcpToolCallbackProvider(stdioMcpClientElasticsearch()).getToolCallbacks())
+                        .build())
+                .build();
+
+        Prompt prompt = Prompt.builder()
+                .messages(new UserMessage(
+                        """ 
+                                请查询 Elasticsearch 中拼团项目的限流黑名单用户日志。
+                                索引名称：group-buy-market-log-*
+                                查询需求：
+                                1. 找出所有被限流的记录
+                                3. 返回最近的10条记录。
+                                4. 在结果中，我关心用户ID(user_id)、IP地址(ip_address)、限流原因(limit_reason)、发生时间(@timestamp)和原始消息(message)。
+                                
+                                请直接执行这个查询
+                                """))
+                .build();
+
+        ChatResponse chatResponse = chatModel.call(prompt);
+
+        log.info("测试结果(call):{}", JSON.toJSONString(chatResponse));
+    }
+
     /**
      * https://github.com/awesimon/elasticsearch-mcp
      * https://www.npmjs.com/package/@awesome-ai/elasticsearch-mcp
@@ -59,7 +94,7 @@ public class FlowAgentMCPTest {
      */
     public McpSyncClient stdioMcpClientElasticsearch() {
         Map<String, String> env = new HashMap<>();
-        env.put("ES_HOST", "http://192.168.1.110:9200");
+        env.put("ES_HOST", "http://111.228.43.130:9200");
         env.put("ES_API_KEY", "none");
 
         var stdioParams = ServerParameters.builder("D:\\\\Program Files\\\\nodejs\\\\npx.cmd")
